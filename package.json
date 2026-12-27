@@ -1,12 +1,15 @@
 {
   "name": "sst-eks-surrealdb",
   "version": "1.0.0",
-  "description": "SST/Pulumi deployment script for SurrealDB on TiKV",
-  "main": "index.js",
+  "description": "SST v3 / Pulumi deployment for SurrealDB on TiKV over AWS EKS with a connected Hono service",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "tsc --noEmit",
+    "test": "node --test tests/validate-infra.test.mjs",
     "deploy": "sst deploy",
-    "remove": "sst remove"
+    "deploy:prod": "sst deploy --stage production",
+    "remove": "sst remove",
+    "dev:local": "docker compose -f docker-compose.local.yml up --build"
   },
   "keywords": [
     "sst",
@@ -14,17 +17,19 @@
     "surrealdb",
     "tikv",
     "aws",
-    "eks"
+    "eks",
+    "hono"
   ],
-  "author": "",
   "license": "MIT",
   "dependencies": {
-    "aws-cdk-lib": "^2.124.0",
-    "constructs": "^10.3.0",
-    "sst": "^2.40.1"
+    "@pulumi/aws": "^6.65.0",
+    "@pulumi/eks": "^3.4.0",
+    "@pulumi/kubernetes": "^4.18.0",
+    "@pulumi/pulumi": "^3.140.0",
+    "sst": "^3.4.0"
   },
   "devDependencies": {
-    "@types/node": "^20.11.19",
-    "typescript": "^5.3.3"
+    "@types/node": "^22.9.0",
+    "typescript": "^5.6.3"
   }
 }

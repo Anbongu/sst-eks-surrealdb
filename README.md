@@ -1,108 +1,33 @@
-# SST/Pulumi SurrealDB on TiKV Challenge
+# SST v3 / Pulumi SurrealDB on TiKV over AWS EKS
 
-## 🏆 Challenge Overview
+Production-hardened **SST v3 (Ion) + Pulumi** deployment of **SurrealDB v2.2.2** backed by a **TiKV / PD cluster (`TiDB Operator v1.6.1`, TiDB `v8.5.0`)** on AWS EKS, paired with a connected **Hono v4** API service.
 
-This repository hosts an open challenge to create a successful deployment script
-for SurrealDB on TiKV using SST (Serverless Stack) or Pulumi. The first person
-to complete this challenge with a working solution will be awarded $100.
+> See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture diagram, environment variables, troubleshooting guide, and safe cleanup instructions.
 
-## 🎯 Challenge Requirements
+## What Was Fixed
 
-1. Create a deployment script using either SST or Pulumi that successfully
-   deploys SurrealDB on TiKV cluster
-2. Provide successful deployment logs
-3. Demonstrate a simple connection to a Hono service
-4. Include clear documentation
+- **Valid SST v3 entry (`sst.config.ts`)**: Replaced invalid SST v2 `app.addResource` / `app.addService` calls with `$config`, `sst.aws.Vpc`, `setupSurrealdb(vpc, cfg)`, and `sst.aws.Function`.
+- **Complete Pulumi EKS + TiKV stack (`surrealdb.ts`, `src/config.ts`)**: Added missing `@pulumi/aws`, `@pulumi/eks`, `@pulumi/kubernetes`, and `@pulumi/pulumi` imports, private-subnet dedicated node groups with matching taints/tolerations, encrypted `gp3` storage class, IRSA OIDC role for `aws-ebs-csi-driver`, Kubernetes Secret + `pulumi.secret` SurrealDB credentials (`auth: true`), and removed conflicting ALB annotations on Kong ingress.
+- **SurrealDB v1.3+ Hono API (`examples/hono-service/index.ts`)**: Updated `signin({ username, password })` and `use({ namespace, database })`, replaced startup `process.exit(1)` with reconnect-safe lazy pooling, added DB-probing `GET /health` (`503` when unreachable), full user CRUD validation, and `hono/aws-lambda` `handler` export.
+- **Package hygiene (`package.json`, `examples/hono-service/package.json`)**: Fixed malformed `"typescript": "^5.3.3t "` version string and aligned SST v3 / Pulumi dependencies.
+- **Local TiKV parity (`docker-compose.local.yml`)**: Single-command `pd + tikv + surrealdb (tikv://pd:2379)` stack matching EKS topology.
 
-## 📋 Prerequisites
+## Quickstart & Verification
 
-- AWS Account with appropriate permissions
-- AWS CLI configured
-- Node.js and pnpm installed
-- Basic understanding of Kubernetes and AWS EKS
-- Knowledge of SST or Pulumi
+```bash
+# Run deterministic local infrastructure & security validation tests
+npm test
 
-## 🚀 Getting Started
+# Start local TiKV + SurrealDB stack for end-to-end Hono testing
+npm run dev:local
 
-1. Fork this repository
-2. Create a new branch for your solution
-3. Implement your deployment script
-4. Test the deployment
-5. Create a pull request with:
-   - Your deployment script
-   - Successful deployment logs
-   - Documentation
-   - A simple Hono service example that connects to SurrealDB
-
-## 📝 Documentation Requirements
-
-Your solution should include:
-
-1. Step-by-step setup instructions
-2. Required environment variables
-3. Infrastructure architecture diagram
-4. Deployment process
-5. Testing instructions
-6. Troubleshooting guide
-
-## 🔍 Reference
-
-The official SurrealDB deployment guide for Amazon EKS can be found here:
-[SurrealDB Amazon EKS Deployment Guide](https://surrealdb.com/docs/surrealdb/deployment/amazon)
-
-**Note:** The SurrealDB guide above may be outdated regarding the specific steps
-for deploying the underlying TiKV cluster. For deploying TiKV/TiDB within
-Kubernetes (EKS in this case), it's recommended to refer to the up-to-date
-documentation for the TiDB Operator, such as the deployment methods shown in the
-[TiDB Operator documentation](https://docs.pingcap.com/tidb-in-kubernetes/stable/).
-The goal is to integrate this Kubernetes deployment as part of the SST/Pulumi
-script.
-
-## 🏗️ Project Structure
-
-```
-.
-├── README.md
-├── package.json
-├── src/
-│   └── (your deployment code)
-├── examples/
-│   └── (your Hono service example)
-└── docs/
-    └── (your documentation)
+# Deploy to AWS EKS (requires configured AWS CLI + IAM permissions)
+export SURREALDB_PASS="$(openssl rand -base64 24)"
+npx sst deploy --stage dev
 ```
 
-## 🤝 Contributing
+## Cleanup
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-solution`)
-3. Commit your changes (`git commit -m 'Add amazing solution'`)
-4. Push to the branch (`git push origin feature/amazing-solution`)
-5. Open a Pull Request
-
-## 📜 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
-for details.
-
-## 💰 Reward
-
-The first person to successfully complete this challenge with a working solution
-will be awarded $100. The solution must:
-
-- Successfully deploy SurrealDB on TiKV
-- Include working deployment logs
-- Demonstrate a simple Hono service connection
-- Provide clear documentation
-
-## ⚠️ Important Notes
-
-- Make sure to follow AWS best practices for security
-- Include proper error handling in your deployment scripts
-- Document any assumptions or limitations
-- Include cleanup instructions for the deployed resources
-
-## 🆘 Need Help?
-
-Feel free to open an issue if you have any questions or need clarification about
-the challenge requirements.
+```bash
+npx sst remove --stage dev
+```

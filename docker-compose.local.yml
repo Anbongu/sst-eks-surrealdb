@@ -1,0 +1,51 @@
+services:
+  pd:
+    image: pingcap/pd:v8.5.0
+    command:
+      - --name=pd0
+      - --data-dir=/data/pd0
+      - --client-urls=http://0.0.0.0:2379
+      - --peer-urls=http://0.0.0.0:2380
+      - --advertise-client-urls=http://pd:2379
+      - --advertise-peer-urls=http://pd:2380
+      - --initial-cluster=pd0=http://pd:2380
+    ports:
+      - "2379:2379"
+    volumes:
+      - pd-data:/data
+
+  tikv:
+    image: pingcap/tikv:v8.5.0
+    depends_on:
+      - pd
+    command:
+      - --addr=0.0.0.0:20160
+      - --advertise-addr=tikv:20160
+      - --data-dir=/data/tikv0
+      - --pd=pd:2379
+    volumes:
+      - tikv-data:/data
+
+  surrealdb:
+    image: surrealdb/surrealdb:v2.2.2
+    depends_on:
+      - pd
+      - tikv
+    command:
+      - start
+      - --log=info
+      - --user=${SURREALDB_USER:-root}
+      - --pass=${SURREALDB_PASS:-dev-only-change-me-1234}
+      - --bind=0.0.0.0:8000
+      - tikv://pd:2379
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "/surreal", "isready", "--endpoint", "http://127.0.0.1:8000"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pd-data:
+  tikv-data:
